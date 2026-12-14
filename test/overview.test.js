@@ -46,3 +46,13 @@ describe("overview", () => {
     expect((await res.json()).totals.requests).toBe(3);
   });
 });
+
+describe("overview with conditions", () => {
+  it("excludes a host through an f condition", async () => {
+    const params = new URLSearchParams();
+    params.append("f", "host:neq:cv.deras.dev");
+    const data = await overview(env, params, NOW);
+    expect(data.totals.requests).toBe(2);
+    expect(data.byHost).toEqual([{ host: "guia.deras.dev", requests: 2 }]);
+  });
+});

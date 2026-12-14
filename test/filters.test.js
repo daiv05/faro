@@ -49,3 +49,60 @@ describe("buildFilter", () => {
     }
   });
 });
+
+const cond = (...c) => {
+  const p = new URLSearchParams();
+  for (const x of c) p.append("f", x);
+  return buildFilter(p, NOW);
+};
+
+describe("buildFilter conditions", () => {
+  it("combines several inclusions of one field with OR", () => {
+    const f = cond("host:eq:a.dev", "host:eq:b.dev");
+    expect(f.where).toContain("(host = ? OR host = ?)");
+    expect(f.binds.slice(-2)).toEqual(["a.dev", "b.dev"]);
+  });
+
+  it("excludes with not-equals and keeps rows where the column is null", () => {
+    const f = cond("country:neq:sv");
+    expect(f.where).toContain("(country IS NULL OR country <> ?)");
+    expect(f.binds.at(-1)).toBe("sv");
+  });
+
+  it("ANDs several exclusions of one field", () => {
+    const f = cond("country:neq:sv", "country:neq:de");
+    expect(f.where).toContain("(country IS NULL OR country <> ?) AND (country IS NULL OR country <> ?)");
+  });
+
+  it("supports contains and not-contains with escaped wildcards", () => {
+    const has = cond("path:has:100%_");
+    expect(has.where).toContain("path LIKE ? ESCAPE '\\'");
+    expect(has.binds.at(-1)).toBe("%100\\%\\_%");
+    const not = cond("path:nhas:/api");
+    expect(not.where).toContain("(path IS NULL OR path NOT LIKE ? ESCAPE '\\')");
+  });
+
+  it("keeps colons inside the value", () => {
+    expect(cond("ip:eq:2a06:98c0::103").binds.at(-1)).toBe("2a06:98c0::103");
+  });
+
+  it("handles status classes and exact codes in both directions", () => {
+    expect(cond("status:eq:5xx").where).toContain("(status >= ? AND status < ?)");
+    expect(cond("status:neq:5xx").where).toContain("(status IS NULL OR NOT (status >= ? AND status < ?))");
+    expect(cond("status:neq:404").where).toContain("(status IS NULL OR status <> ?)");
+  });
+
+  it("ignores unknown fields, unknown operators, bad numerics and contains on numeric columns", () => {
+    const base = buildFilter(new URLSearchParams(), NOW).where;
+    for (const bad of ["secret:eq:x", "host:like:x", "asn:eq:abc", "asn:has:1", "status:has:5", "host:eq:", "nocolons"]) {
+      expect(cond(bad).where).toBe(base);
+    }
+  });
+
+  it("never interpolates values and caps the number of conditions at 20", () => {
+    const f = cond("host:eq:a'; DROP TABLE requests;--");
+    expect(f.where).not.toContain("DROP");
+    const many = cond(...Array.from({ length: 30 }, (_, i) => `host:neq:h${i}`));
+    expect(many.binds.length).toBe(2 + 20);
+  });
+});
