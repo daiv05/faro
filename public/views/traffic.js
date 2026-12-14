@@ -2,7 +2,7 @@ import { getJson } from "../lib/api.js";
 import { PAPER, RULE, createChart, tooltipStyle } from "../lib/charts.js";
 import { formatNumber } from "../lib/format.js";
 import { renderBars } from "../lib/lists.js";
-import { setFilters, toApiParams } from "../lib/query.js";
+import { excludeValue, setFilters, toApiParams } from "../lib/query.js";
 import { beginRender, registerView } from "../lib/registry.js";
 
 const DEVICE_NAMES = { desktop: "Ordenador", mobile: "Móvil", tablet: "Tableta" };
@@ -104,19 +104,23 @@ async function render(root, query) {
     name: (c) => countryName(c.country),
     value: (c) => c.requests,
     onClick: (c) => setFilters({ country: c.country }),
+    onExclude: (c) => excludeValue("country", c.country),
   });
   renderBars(root.querySelector("#devices"), data.devices, {
     name: (d) => DEVICE_NAMES[d.device] ?? d.device,
     value: (d) => d.requests,
+    onExclude: (d) => excludeValue("device", d.device),
   });
   renderBars(root.querySelector("#paths"), data.topPaths, {
     name: (p) => p.path,
     value: (p) => p.requests,
     onClick: (p) => setFilters({ q: p.path }, "explorer"),
+    onExclude: (p) => excludeValue("path", p.path),
   });
   renderBars(root.querySelector("#referers"), data.topReferers, {
     name: (r) => r.referer,
     value: (r) => r.requests,
+    onExclude: (r) => excludeValue("referer", r.referer),
   });
 }
 

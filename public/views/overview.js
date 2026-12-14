@@ -2,7 +2,7 @@ import { getJson } from "../lib/api.js";
 import { INK, PAPER, axisStyle, createChart, tooltipStyle } from "../lib/charts.js";
 import { escapeHtml, formatBucket, formatNumber, formatPercent } from "../lib/format.js";
 import { renderBars } from "../lib/lists.js";
-import { setFilters, timeWindow, toApiParams, viewHref } from "../lib/query.js";
+import { excludeValue, setFilters, timeWindow, toApiParams, viewHref } from "../lib/query.js";
 import { beginRender, registerView } from "../lib/registry.js";
 
 const CLASSES = [
@@ -160,6 +160,7 @@ function updateHosts(root, hosts) {
     name: (h) => h.host,
     value: (h) => h.requests,
     onClick: (h) => setFilters({ host: h.host }),
+    onExclude: (h) => excludeValue("host", h.host),
   });
 }
 

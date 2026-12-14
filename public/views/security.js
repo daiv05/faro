@@ -2,7 +2,7 @@ import { getJson } from "../lib/api.js";
 import { INK, axisStyle, createChart, tooltipStyle } from "../lib/charts.js";
 import { escapeHtml, formatNumber, formatTime } from "../lib/format.js";
 import { renderBars } from "../lib/lists.js";
-import { setFilters, toApiParams } from "../lib/query.js";
+import { excludeValue, setFilters, toApiParams } from "../lib/query.js";
 import { beginRender, registerView } from "../lib/registry.js";
 import { renderTable } from "../lib/table.js";
 
@@ -91,9 +91,10 @@ async function render(root, query) {
     name: (i) => `${i.ip}${i.country ? ` · ${i.country.toUpperCase()}` : ""}`,
     value: (i) => i.requests,
     onClick: (i) => setFilters({ q: i.ip }, "explorer"),
+    onExclude: (i) => excludeValue("ip", i.ip),
   });
-  renderBars(root.querySelector("#asns"), data.topAsns, { name: (a) => `AS${a.asn}`, value: (a) => a.requests });
-  renderBars(root.querySelector("#bots"), data.verifiedBots, { name: (b) => b.category, value: (b) => b.requests });
+  renderBars(root.querySelector("#asns"), data.topAsns, { name: (a) => `AS${a.asn}`, value: (a) => a.requests, onExclude: (a) => excludeValue("asn", a.asn) });
+  renderBars(root.querySelector("#bots"), data.verifiedBots, { name: (b) => b.category, value: (b) => b.requests, onExclude: (b) => excludeValue("bot", b.category) });
 }
 
 registerView("security", render);

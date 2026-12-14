@@ -1,6 +1,21 @@
 import { getJson } from "./lib/api.js";
 import { formatTime } from "./lib/format.js";
-import { DEFAULT_RANGE, RANGES, parseHash, setFilters, timeWindow, toApiParams } from "./lib/query.js";
+import {
+  DEFAULT_RANGE,
+  FIELDS,
+  FILTER_KEYS,
+  OPERATORS,
+  RANGES,
+  addCondition,
+  carriedQuery,
+  changeConditions,
+  getConditions,
+  parseHash,
+  setFilters,
+  timeWindow,
+  toApiParams,
+  viewHref,
+} from "./lib/query.js";
 import { disposeView, getView } from "./lib/registry.js";
 
 const REFRESH_MS = 60000;
@@ -29,11 +44,45 @@ const filtersEl = document.getElementById("filters");
 const chipsEl = document.getElementById("chips");
 const updatedEl = document.getElementById("updated");
 const dotEl = document.querySelector(".pulse-dot");
+const advancedEl = document.getElementById("advanced");
+const STORAGE_KEY = "faro.query";
+const FIELD_LABELS = Object.fromEntries(FIELDS.map((f) => [f.key, f.label]));
+const OPERATOR_LABELS = Object.fromEntries(OPERATORS.map((o) => [o.key, o.label]));
 
 let activeView = null;
 let container = null;
 let lastOk = 0;
 let renderToken = 0;
+
+/**
+ * Remembers the active filters so a later visit without parameters starts from them.
+ *
+ * @param {URLSearchParams} query Parameters to remember.
+ * @returns {void}
+ */
+function saveQuery(query) {
+  try {
+    localStorage.setItem(STORAGE_KEY, query.toString());
+  } catch {
+    return;
+  }
+}
+
+/**
+ * Applies the remembered filters when the page opens without any parameter.
+ *
+ * @returns {void}
+ */
+function restoreQuery() {
+  const { view, query } = parseHash();
+  if ([...query].length) return;
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) history.replaceState(null, "", `${location.pathname}${location.search}#/${view}?${saved}`);
+  } catch {
+    return;
+  }
+}
 
 /**
  * Converts epoch milliseconds to the value format of a datetime-local input.
@@ -64,7 +113,8 @@ function buildFilters() {
     <label class="field">Dominio
       <select id="host"><option value="">Todos</option></select>
     </label>
-    <label class="check"><input type="checkbox" id="hops"> Incluir saltos entre zonas</label>`;
+    <label class="check"><input type="checkbox" id="hops"> Incluir saltos entre zonas</label>
+    <button type="button" class="toggle" id="adv-toggle" aria-expanded="false" aria-controls="advanced">Filtros avanzados <span class="count" id="adv-count" hidden></span></button>`;
 
   filtersEl.addEventListener("click", (event) => {
     const button = event.target.closest("[data-range]");
@@ -76,6 +126,12 @@ function buildFilters() {
     } else {
       setFilters({ range, from: null, to: null });
     }
+  });
+  filtersEl.querySelector("#adv-toggle").addEventListener("click", (e) => {
+    const open = advancedEl.hidden;
+    advancedEl.hidden = !open;
+    e.currentTarget.setAttribute("aria-expanded", String(open));
+    if (open) advancedEl.querySelector("#adv-value").focus();
   });
   filtersEl.querySelector("#host").addEventListener("change", (e) => setFilters({ host: e.target.value || null }));
   filtersEl.querySelector("#hops").addEventListener("change", (e) => setFilters({ hops: e.target.checked ? "all" : null }));
@@ -113,23 +169,99 @@ function syncFilters(query) {
   }
   host.value = query.get("host") ?? "";
 
-  chipsEl.replaceChildren(
-    ...Object.entries(CHIP_LABELS)
-      .filter(([key]) => query.get(key) && key !== "host")
-      .map(([key, label]) => {
-        const chip = document.createElement("span");
-        chip.className = "chip";
-        const text = document.createElement("span");
-        text.textContent = `${label}: ${query.get(key)}`;
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.setAttribute("aria-label", `Quitar filtro ${label}`);
-        remove.textContent = "×";
-        remove.addEventListener("click", () => setFilters({ [key]: null }));
-        chip.append(text, remove);
-        return chip;
-      }),
+  renderChips(query);
+}
+
+/**
+ * Builds a removable chip.
+ *
+ * @param {string} text Visible label.
+ * @param {string} removeLabel Accessible name of the remove button.
+ * @param {() => void} onRemove Called when the chip is removed.
+ * @param {boolean} [exclude=false] Whether the chip represents an exclusion.
+ * @returns {HTMLElement} Chip element.
+ */
+function chip(text, removeLabel, onRemove, exclude = false) {
+  const el = document.createElement("span");
+  el.className = exclude ? "chip exclude" : "chip";
+  const label = document.createElement("span");
+  label.textContent = text;
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.setAttribute("aria-label", removeLabel);
+  remove.textContent = "×";
+  remove.addEventListener("click", onRemove);
+  el.append(label, remove);
+  return el;
+}
+
+/**
+ * Renders the active filters as chips and updates the advanced-filters counter.
+ *
+ * @param {URLSearchParams} query Current dashboard parameters.
+ * @returns {void}
+ */
+function renderChips(query) {
+  const simple = Object.entries(CHIP_LABELS)
+    .filter(([key]) => query.get(key) && key !== "host")
+    .map(([key, label]) => chip(`${label}: ${query.get(key)}`, `Quitar filtro ${label}`, () => setFilters({ [key]: null })));
+  const conditions = getConditions(query).map((c) =>
+    chip(
+      `${FIELD_LABELS[c.field] ?? c.field} ${OPERATOR_LABELS[c.op] ?? c.op} ${c.value}`,
+      `Quitar filtro ${FIELD_LABELS[c.field] ?? c.field} ${OPERATOR_LABELS[c.op] ?? c.op} ${c.value}`,
+      () => changeConditions((list) => list.filter((raw) => raw !== c.raw)),
+      c.op === "neq" || c.op === "nhas",
+    ),
   );
+  const all = [...simple, ...conditions];
+  if (query.get("host")) all.unshift(chip(`Dominio: ${query.get("host")}`, "Quitar filtro Dominio", () => setFilters({ host: null })));
+  if (all.length > 1) {
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "clear";
+    clear.textContent = "Quitar todos";
+    clear.addEventListener("click", () => {
+      const next = new URLSearchParams(query);
+      for (const key of [...FILTER_KEYS, "f"]) next.delete(key);
+      location.hash = viewHref(parseHash().view, next);
+    });
+    all.push(clear);
+  }
+  chipsEl.replaceChildren(...all);
+  const count = conditions.length;
+  const badge = filtersEl.querySelector("#adv-count");
+  badge.hidden = count === 0;
+  badge.textContent = String(count);
+}
+
+/**
+ * Builds the advanced filter form once.
+ *
+ * @returns {void}
+ */
+function buildAdvanced() {
+  advancedEl.innerHTML = `
+    <label class="field">Campo
+      <select id="adv-field">${FIELDS.map((f) => `<option value="${f.key}">${f.label}</option>`).join("")}</select>
+    </label>
+    <label class="field"><span class="sr-only">Operador</span>
+      <select id="adv-op" aria-label="Operador">${OPERATORS.map((o) => `<option value="${o.key}">${o.label}</option>`).join("")}</select>
+    </label>
+    <label class="field"><span class="sr-only">Valor</span>
+      <input type="text" id="adv-value" placeholder="Valor, por ejemplo /api o 5xx" maxlength="200" required autocomplete="off">
+    </label>
+    <button type="submit" class="primary">Añadir filtro</button>
+    <p class="note">Varios filtros "es" del mismo campo suman resultados. Los demás se combinan y restringen.</p>`;
+  advancedEl.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const field = advancedEl.querySelector("#adv-field").value;
+    const op = advancedEl.querySelector("#adv-op").value;
+    const input = advancedEl.querySelector("#adv-value");
+    const value = input.value.trim();
+    if (!value) return;
+    input.value = "";
+    addCondition(`${field}:${op}:${value}`);
+  });
 }
 
 /**
@@ -168,6 +300,11 @@ async function renderCurrent(withHosts = true) {
     else link.removeAttribute("aria-current");
   }
   syncFilters(query);
+  const carried = carriedQuery(query);
+  for (const link of document.querySelectorAll("[data-view], .brand")) {
+    link.setAttribute("href", viewHref(link.dataset.view ?? "overview", carried));
+  }
+  saveQuery(carried);
 
   if (activeView !== name) {
     if (container) disposeView(container);
@@ -208,6 +345,8 @@ function tickIndicator() {
 }
 
 buildFilters();
+buildAdvanced();
+restoreQuery();
 window.addEventListener("hashchange", () => renderCurrent(true));
 setInterval(() => {
   if (!document.hidden) renderCurrent(false);

@@ -1,7 +1,7 @@
 import { getJson } from "../lib/api.js";
 import { escapeHtml, formatMs, formatNumber } from "../lib/format.js";
 import { renderBars } from "../lib/lists.js";
-import { toApiParams, viewHref } from "../lib/query.js";
+import { excludeValue, toApiParams, viewHref } from "../lib/query.js";
 import { beginRender, registerView } from "../lib/registry.js";
 import { renderTable } from "../lib/table.js";
 
@@ -63,6 +63,7 @@ async function render(root, query) {
   renderBars(root.querySelector("#cache"), data.cacheStatus, {
     name: (c) => CACHE_NAMES[c.status] ?? c.status,
     value: (c) => c.requests,
+    onExclude: (c) => excludeValue("cache", c.status),
   });
 
   renderTable(
