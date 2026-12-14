@@ -20,10 +20,11 @@ export default {
    * Serves API routes; any other path falls through to a 404.
    *
    * @param {Request} request Incoming request.
-   * @param {object} env Worker environment.
+   * @param {{ DB: D1Database, LOCKED?: string }} env Worker environment; `LOCKED=1` makes every API route answer 503.
    * @returns {Promise<Response>} Response.
    */
   async fetch(request, env) {
+    if (env.LOCKED === "1") return new Response("Locked", { status: 503 });
     const url = new URL(request.url);
     const detail = /^\/api\/requests\/([\w-]+)$/.exec(url.pathname);
     if (detail) {

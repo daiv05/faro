@@ -2,10 +2,13 @@
   "name": "cf-logs-dashboard",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "faro.deras.dev", "custom_domain": true }],
   "assets": { "directory": "public" },
   "triggers": { "crons": ["* * * * *"] },
   "r2_buckets": [{ "binding": "LOGS", "bucket_name": "cloudflare-managed-8e2fa657" }],
   "d1_databases": [
-    { "binding": "DB", "database_name": "cf-logs", "database_id": "local-placeholder", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "cf-logs", "database_id": "6f6d9da1-6dd3-429c-aac1-896872895a3d", "migrations_dir": "migrations" }
   ]
 }
