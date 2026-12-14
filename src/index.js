@@ -1,10 +1,16 @@
 import { overview } from "./api/overview.js";
+import { performance } from "./api/performance.js";
+import { security } from "./api/security.js";
+import { traffic } from "./api/traffic.js";
 import { ingestNewObjects } from "./ingest.js";
 
 const DEFAULT_MAX_OBJECTS = 20;
 
 const ROUTES = {
   "/api/overview": overview,
+  "/api/traffic": traffic,
+  "/api/security": security,
+  "/api/performance": performance,
 };
 
 export default {
