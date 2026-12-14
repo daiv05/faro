@@ -8,7 +8,11 @@ describe("buildFilter", () => {
   it("defaults to the last 7 days", () => {
     const f = buildFilter(new URLSearchParams(), NOW);
     expect(f.binds).toEqual([NOW - 7 * DAY, NOW]);
-    expect(f.where).toBe("ts >= ? AND ts <= ?");
+    expect(f.where).toBe("ts >= ? AND ts <= ? AND o2o = 0");
+  });
+
+  it("includes O2O hop rows only when hops=all", () => {
+    expect(buildFilter(new URLSearchParams({ hops: "all" }), NOW).where).toBe("ts >= ? AND ts <= ?");
   });
 
   it("keeps hostile text only in binds", () => {

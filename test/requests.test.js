@@ -67,6 +67,16 @@ describe("requests", () => {
     expect(await walk(new URLSearchParams({ q: "%" }))).toEqual([]);
   });
 
+  it("hides O2O hop rows unless hops=all and pages through duplicated ray ids", async () => {
+    await seedRequests(env.DB, [
+      record("d1", { EdgeStartTimestamp: t(5), ZoneName: "deras.dev" }),
+      record("d1", { EdgeStartTimestamp: t(5), ZoneName: "x.pages.dev", EdgeCFConnectingO2O: true }),
+      record("d2", { EdgeStartTimestamp: t(6), ZoneName: "deras.dev" }),
+    ]);
+    expect(await walk(new URLSearchParams({ limit: "1" }))).toEqual(["d1", "d2"]);
+    expect(await walk(new URLSearchParams({ limit: "1", hops: "all" }))).toEqual(["d1", "d1", "d2"]);
+  });
+
   it("ignores a malformed cursor and starts from the newest row", async () => {
     const page = await requests(env, new URLSearchParams({ cursor: "garbage" }), NOW);
     expect(page.rows[0].ray_id).toBe("r5");
@@ -78,6 +88,15 @@ describe("requestDetail", () => {
     const detail = await requestDetail(env, "r2");
     expect(detail.RayID).toBe("r2");
     expect(detail.ClientRequestPath).toBe("/b");
+  });
+
+  it("selects the zone leg when zone is given", async () => {
+    await seedRequests(env.DB, [
+      record("d1", { ZoneName: "deras.dev", ClientRequestPath: "/first" }),
+      record("d1", { ZoneName: "x.pages.dev", EdgeCFConnectingO2O: true, ClientRequestPath: "/hop" }),
+    ]);
+    expect((await requestDetail(env, "d1")).ClientRequestPath).toBe("/first");
+    expect((await requestDetail(env, "d1", "x.pages.dev")).ClientRequestPath).toBe("/hop");
   });
 
   it("returns null for an unknown ray id", async () => {

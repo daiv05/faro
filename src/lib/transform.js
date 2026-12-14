@@ -1,6 +1,8 @@
 /**
  * @typedef {Object} RequestRow
  * @property {string} ray_id
+ * @property {string} zone Zone that logged the record; the empty string when unknown.
+ * @property {number} o2o 1 when the record is the downstream leg of a request proxied between zones.
  * @property {number} ts Epoch milliseconds of the request start.
  * @property {string|null} host
  * @property {string|null} path
@@ -73,6 +75,8 @@ export function toRow(record) {
   if (Number.isNaN(ts)) return null;
   return {
     ray_id: record.RayID,
+    zone: str(record.ZoneName) ?? "",
+    o2o: record.EdgeCFConnectingO2O ? 1 : 0,
     ts,
     host: str(record.ClientRequestHost),
     path: str(record.ClientRequestPath),

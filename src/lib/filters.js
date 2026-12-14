@@ -25,7 +25,7 @@ function parseTime(value) {
 /**
  * Builds a parameterized WHERE clause from dashboard query parameters.
  *
- * @param {URLSearchParams} params Query parameters: from, to, host, country, status, source, cache, action.
+ * @param {URLSearchParams} params Query parameters: from, to, host, country, status, source, cache, action, hops (`all` includes O2O hop rows).
  * @param {number} [now=Date.now()] Reference time for defaults.
  * @returns {{ where: string, binds: unknown[] }} Clause using only `?` placeholders and its bound values.
  */
@@ -35,6 +35,7 @@ export function buildFilter(params, now = Date.now()) {
   if (to - from > MAX_RANGE_DAYS * DAY_MS) from = to - MAX_RANGE_DAYS * DAY_MS;
   const clauses = ["ts >= ?", "ts <= ?"];
   const binds = [from, to];
+  if (params.get("hops") !== "all") clauses.push("o2o = 0");
 
   for (const [param, column] of Object.entries(EQUALS_FILTERS)) {
     const value = params.get(param);

@@ -27,7 +27,7 @@ export default {
     const url = new URL(request.url);
     const detail = /^\/api\/requests\/([\w-]+)$/.exec(url.pathname);
     if (detail) {
-      const record = await requestDetail(env, detail[1]);
+      const record = await requestDetail(env, detail[1], url.searchParams.get("zone") ?? undefined);
       return record ? Response.json(record) : new Response("Not found", { status: 404 });
     }
     const handler = ROUTES[url.pathname];

@@ -60,6 +60,16 @@ describe("ingestNewObjects", () => {
     expect(await countRows()).toBe(2);
   });
 
+  it("keeps both legs of a ray that crossed two zones", async () => {
+    const e = withBucket({
+      "20261102/a.log.gz": await gzip(
+        ndjson([record("r1", { ZoneName: "deras.dev" }), record("r1", { ZoneName: "x.pages.dev", EdgeCFConnectingO2O: true })]),
+      ),
+    });
+    await ingestNewObjects(e);
+    expect(await countRows()).toBe(2);
+  });
+
   it("skips empty objects, probe records and corrupt lines without stopping the batch", async () => {
     const e = withBucket({
       "20261102/a.log.gz": await gzip(""),

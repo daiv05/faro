@@ -25,6 +25,15 @@ describe("toRow", () => {
     expect(toRow(rest).ts).toBe(Date.parse(okRecord.EdgeEndTimestamp));
   });
 
+  it("records the zone and whether the record is an O2O hop", () => {
+    const plain = toRow(okRecord);
+    expect(plain.zone).toBe(okRecord.ZoneName ?? "");
+    expect(plain.o2o).toBe(0);
+    const hop = toRow({ ...okRecord, ZoneName: "guia-doctor-maiz.pages.dev", EdgeCFConnectingO2O: true });
+    expect(hop.zone).toBe("guia-doctor-maiz.pages.dev");
+    expect(hop.o2o).toBe(1);
+  });
+
   it("keeps the full original JSON in raw", () => {
     expect(JSON.parse(toRow(okRecord).raw)).toEqual(okRecord);
   });
