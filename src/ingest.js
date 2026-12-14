@@ -1,11 +1,6 @@
 import { createBucketReader } from "./lib/bucket.js";
+import { prepareInsert } from "./lib/store.js";
 import { toRow } from "./lib/transform.js";
-
-const INSERT_SQL = `INSERT OR IGNORE INTO requests (
-  ray_id, ts, host, path, method, status, country, city, lat, lon, asn, ip, device, ua, referer,
-  source, cache_status, security_action, waf_score, bot_verified_category, ttfb_ms, origin_ms,
-  origin_status, edge_colo, bytes_out, raw
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
 /**
  * @typedef {Object} IngestResult
@@ -101,7 +96,7 @@ export async function ingestNewObjects(env, maxObjects = 100) {
     }
     const rows = parsed.records.map(toRow).filter(Boolean);
     const empty = parsed.records.length === 0 && parsed.corrupt === 0 ? 1 : 0;
-    const statements = rows.map((row) => env.DB.prepare(INSERT_SQL).bind(...Object.values(row)));
+    const statements = rows.map((row) => prepareInsert(env.DB, row));
     statements.push(env.DB.prepare("INSERT OR IGNORE INTO ingested_objects (key, processed_at) VALUES (?, ?)").bind(key, Date.now()));
     const outcome = await env.DB.batch(statements);
     result.rows += outcome.slice(0, rows.length).reduce((sum, r) => sum + (r.meta?.changes ?? 0), 0);

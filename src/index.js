@@ -1,6 +1,11 @@
+import { overview } from "./api/overview.js";
 import { ingestNewObjects } from "./ingest.js";
 
 const DEFAULT_MAX_OBJECTS = 20;
+
+const ROUTES = {
+  "/api/overview": overview,
+};
 
 export default {
   /**
@@ -11,7 +16,10 @@ export default {
    * @returns {Promise<Response>} Response.
    */
   async fetch(request, env) {
-    return new Response("Not found", { status: 404 });
+    const url = new URL(request.url);
+    const handler = ROUTES[url.pathname];
+    if (!handler) return new Response("Not found", { status: 404 });
+    return Response.json(await handler(env, url.searchParams));
   },
 
   /**

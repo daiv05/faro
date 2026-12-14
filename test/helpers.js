@@ -50,3 +50,36 @@ export function record(rayId, overrides = {}) {
     ...overrides,
   };
 }
+
+/**
+ * Replaces the contents of the requests table with the given records.
+ *
+ * @param {D1Database} db Test database.
+ * @param {Record<string, unknown>[]} records Log records to insert.
+ * @returns {Promise<void>}
+ */
+export async function seedRequests(db, records) {
+  const { toRow } = await import("../src/lib/transform.js");
+  const { prepareInsert } = await import("../src/lib/store.js");
+  await db.prepare("DELETE FROM requests").run();
+  await db.batch(records.map((r) => prepareInsert(db, toRow(r))));
+}
+
+export const NOW = Date.parse("2026-11-10T12:00:00Z");
+
+/**
+ * Standard dataset: five requests in the last 7 days and one 20 days old.
+ *
+ * @returns {Record<string, unknown>[]} Log records.
+ */
+export function standardRecords() {
+  const t = (offsetMin) => new Date(NOW - offsetMin * 60000).toISOString().replace(".000Z", "Z");
+  return [
+    record("n1", { EdgeStartTimestamp: t(10), ClientRequestHost: "cv.deras.dev", EdgeResponseStatus: 200, CacheCacheStatus: "hit", ClientIP: "1.1.1.1", ClientCountry: "sv" }),
+    record("n2", { EdgeStartTimestamp: t(20), ClientRequestHost: "cv.deras.dev", EdgeResponseStatus: 200, CacheCacheStatus: "miss", ClientIP: "1.1.1.1", ClientCountry: "sv" }),
+    record("n3", { EdgeStartTimestamp: t(30), ClientRequestHost: "cv.deras.dev", EdgeResponseStatus: 404, CacheCacheStatus: "dynamic", ClientIP: "2.2.2.2", ClientCountry: "de" }),
+    record("n4", { EdgeStartTimestamp: t(40), ClientRequestHost: "guia.deras.dev", EdgeResponseStatus: 504, CacheCacheStatus: "dynamic", ClientIP: "2.2.2.2", ClientCountry: "de" }),
+    record("n5", { EdgeStartTimestamp: t(50), ClientRequestHost: "guia.deras.dev", EdgeResponseStatus: 403, CacheCacheStatus: "dynamic", ClientIP: "3.3.3.3", ClientCountry: "us", SecurityAction: "block" }),
+    record("old", { EdgeStartTimestamp: t(60 * 24 * 20), ClientRequestHost: "sf.deras.dev", EdgeResponseStatus: 200, ClientIP: "4.4.4.4", ClientCountry: "fr" }),
+  ];
+}
