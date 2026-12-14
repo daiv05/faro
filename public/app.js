@@ -154,9 +154,10 @@ async function loadHosts(query) {
 /**
  * Renders the view named in the hash, refreshing in place when the view has not changed.
  *
+ * @param {boolean} [withHosts=true] Whether to reload the domain list for the selector.
  * @returns {Promise<void>}
  */
-async function renderCurrent() {
+async function renderCurrent(withHosts = true) {
   const token = ++renderToken;
   const { view, query } = parseHash();
   const name = TITLES[view] ? view : "overview";
@@ -189,7 +190,7 @@ async function renderCurrent() {
       target.innerHTML = `<p class="failure">No se pudieron cargar los datos. ${error.message}. Se reintentará en un minuto.</p>`;
     }
   }
-  loadHosts(query);
+  if (withHosts) loadHosts(query);
 }
 
 /**
@@ -207,12 +208,12 @@ function tickIndicator() {
 }
 
 buildFilters();
-window.addEventListener("hashchange", renderCurrent);
+window.addEventListener("hashchange", () => renderCurrent(true));
 setInterval(() => {
-  if (!document.hidden) renderCurrent();
+  if (!document.hidden) renderCurrent(false);
 }, REFRESH_MS);
 setInterval(tickIndicator, 5000);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && Date.now() - lastOk > REFRESH_MS) renderCurrent();
 });
-renderCurrent().then(tickIndicator);
+renderCurrent(true).then(tickIndicator);

@@ -4,6 +4,7 @@ import { requestDetail, requests } from "./api/requests.js";
 import { security } from "./api/security.js";
 import { traffic } from "./api/traffic.js";
 import { ingestNewObjects } from "./ingest.js";
+import { pruneOldRequests } from "./retention.js";
 
 const DEFAULT_MAX_OBJECTS = 20;
 
@@ -36,7 +37,7 @@ export default {
   },
 
   /**
-   * Ingests new log objects on every cron trigger.
+   * Ingests new log objects and prunes expired requests on every cron trigger.
    *
    * @param {ScheduledController} controller Cron trigger metadata.
    * @param {{ DB: D1Database, LOGS: R2Bucket, INGEST_MAX_OBJECTS?: string }} env Worker environment.
@@ -45,6 +46,11 @@ export default {
    */
   async scheduled(controller, env, ctx) {
     const max = Number(env.INGEST_MAX_OBJECTS) || DEFAULT_MAX_OBJECTS;
-    ctx.waitUntil(ingestNewObjects(env, max));
+    ctx.waitUntil(
+      (async () => {
+        await ingestNewObjects(env, max);
+        await pruneOldRequests(env.DB);
+      })(),
+    );
   },
 };

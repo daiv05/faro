@@ -3,7 +3,7 @@ import { INK, PAPER, axisStyle, createChart, tooltipStyle } from "../lib/charts.
 import { escapeHtml, formatBucket, formatNumber, formatPercent } from "../lib/format.js";
 import { renderBars } from "../lib/lists.js";
 import { setFilters, timeWindow, toApiParams, viewHref } from "../lib/query.js";
-import { registerView } from "../lib/registry.js";
+import { beginRender, registerView } from "../lib/registry.js";
 
 const CLASSES = [
   { key: "s2xx", name: "Correctas (2xx)", color: "#257de0" },
@@ -194,7 +194,9 @@ function updateAttention(root, query, totals) {
  * @returns {Promise<void>}
  */
 async function render(root, query) {
+  const stale = beginRender(root);
   const data = await getJson("/api/overview", toApiParams(query));
+  if (stale()) return;
   if (!root.dataset.ready) buildSkeleton(root);
   if (!root.__state) {
     const chart = createChart(root, root.querySelector("#timeline"));

@@ -7,6 +7,8 @@ export const RANGES = {
 
 export const DEFAULT_RANGE = "7d";
 
+export const MAX_WINDOW_MS = 90 * 86400000;
+
 export const FILTER_KEYS = ["host", "country", "status", "source", "cache", "action", "hops", "q"];
 
 /**
@@ -48,7 +50,10 @@ export function viewHref(view, query, patch = {}) {
 export function timeWindow(query, now = Date.now()) {
   const from = Number(query.get("from"));
   const to = Number(query.get("to"));
-  if (query.get("range") === "custom" && Number.isFinite(from) && Number.isFinite(to) && to > from) return { from, to };
+  const representable = Number.isFinite(new Date(from).getTime()) && Number.isFinite(new Date(to).getTime());
+  if (query.get("range") === "custom" && representable && to > from) {
+    return { from: Math.max(from, to - MAX_WINDOW_MS), to };
+  }
   const span = (RANGES[query.get("range")] ?? RANGES[DEFAULT_RANGE]).ms;
   return { from: now - span, to: now };
 }

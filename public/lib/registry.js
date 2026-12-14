@@ -42,4 +42,16 @@ export function disposeView(root) {
   for (const fn of root.__dispose ?? []) fn();
   root.__dispose = [];
   root.__state = undefined;
+  root.__disposed = true;
+}
+
+/**
+ * Marks the start of a render and returns a check that reports whether a newer render started or the view was disposed since.
+ *
+ * @param {HTMLElement} root View root.
+ * @returns {() => boolean} True when the current render is obsolete and must not touch the DOM.
+ */
+export function beginRender(root) {
+  const stamp = (root.__stamp = (root.__stamp ?? 0) + 1);
+  return () => root.__stamp !== stamp || root.__disposed === true;
 }

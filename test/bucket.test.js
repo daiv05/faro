@@ -12,6 +12,21 @@ describe("createBucketReader", () => {
     expect(cursor).toBeUndefined();
   });
 
+  it("excludes keys that are not dated log objects", async () => {
+    const reader = createBucketReader({
+      LOGS: fakeBucket({
+        "20261102/a.log.gz": "",
+        "readme.txt": "",
+        "latest/x": "",
+        "99999999/x": "",
+        "20261301/x": "",
+        "21000101/x": "",
+      }),
+    });
+    const { keys } = await reader.list();
+    expect(keys).toEqual(["20261102/a.log.gz"]);
+  });
+
   it("returns a cursor while the listing is truncated and resumes from it", async () => {
     const reader = createBucketReader({
       LOGS: fakeBucket({ "20261102/a": "", "20261102/b": "", "20261102/c": "" }, 2),

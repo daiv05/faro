@@ -2,7 +2,7 @@ import { getJson } from "../lib/api.js";
 import { escapeHtml, formatMs, formatNumber } from "../lib/format.js";
 import { renderBars } from "../lib/lists.js";
 import { toApiParams, viewHref } from "../lib/query.js";
-import { registerView } from "../lib/registry.js";
+import { beginRender, registerView } from "../lib/registry.js";
 import { renderTable } from "../lib/table.js";
 
 const CACHE_NAMES = {
@@ -51,7 +51,9 @@ function buildSkeleton(root) {
  * @returns {Promise<void>}
  */
 async function render(root, query) {
+  const stale = beginRender(root);
   const data = await getJson("/api/performance", toApiParams(query));
+  if (stale()) return;
   if (!root.dataset.ready) buildSkeleton(root);
 
   root.querySelector("#p50 dd").textContent = formatMs(data.ttfbP50);

@@ -3,7 +3,7 @@ import { INK, axisStyle, createChart, tooltipStyle } from "../lib/charts.js";
 import { escapeHtml, formatNumber, formatTime } from "../lib/format.js";
 import { renderBars } from "../lib/lists.js";
 import { setFilters, toApiParams } from "../lib/query.js";
-import { registerView } from "../lib/registry.js";
+import { beginRender, registerView } from "../lib/registry.js";
 import { renderTable } from "../lib/table.js";
 
 const WAF_LABELS = ["Muy sospechosas", "Sospechosas", "Dudosas", "Probablemente limpias", "Limpias"];
@@ -41,7 +41,9 @@ function buildSkeleton(root) {
  * @returns {Promise<void>}
  */
 async function render(root, query) {
+  const stale = beginRender(root);
   const data = await getJson("/api/security", toApiParams(query));
+  if (stale()) return;
   if (!root.dataset.ready) buildSkeleton(root);
   root.__state ??= { chart: createChart(root, root.querySelector("#waf")) };
 

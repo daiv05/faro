@@ -40,7 +40,7 @@ describe("ingestNewObjects", () => {
       "20261103/c.log.gz": await gzip(ndjson([record("r4")])),
     });
     const result = await ingestNewObjects(e);
-    expect(result).toEqual({ objects: 3, rows: 4, skipped: 0 });
+    expect(result).toEqual({ objects: 3, rows: 4, skipped: 0, failed: 0 });
     expect(await countRows()).toBe(4);
     const keys = (await env.DB.prepare("SELECT key FROM ingested_objects ORDER BY key").all()).results;
     expect(keys.map((k) => k.key)).toEqual(["20261102/a.log.gz", "20261102/b.log.gz", "20261103/c.log.gz"]);
@@ -50,7 +50,7 @@ describe("ingestNewObjects", () => {
     const e = withBucket({ "20261102/a.log.gz": await gzip(ndjson([record("r1")])) });
     await ingestNewObjects(e);
     const second = await ingestNewObjects(e);
-    expect(second).toEqual({ objects: 0, rows: 0, skipped: 0 });
+    expect(second).toEqual({ objects: 0, rows: 0, skipped: 0, failed: 0 });
     expect(await countRows()).toBe(1);
   });
 
@@ -93,5 +93,81 @@ describe("ingestNewObjects", () => {
     expect(await countRows()).toBe(2);
     expect((await ingestNewObjects(e, 2)).objects).toBe(1);
     expect(await countRows()).toBe(3);
+  });
+});
+
+describe("ingestNewObjects resilience", () => {
+  it("keeps ingesting when the bucket holds objects that are not dated logs", async () => {
+    const files = {
+      "20261102/a.log.gz": await gzip(ndjson([record("r1")])),
+      "readme.txt": await gzip("hello"),
+      "zzz/latest": new Uint8Array([1]),
+    };
+    await ingestNewObjects(withBucket(files));
+    files["20261103/b.log.gz"] = await gzip(ndjson([record("r2")]));
+    const second = await ingestNewObjects(withBucket(files));
+    expect(second.objects).toBe(1);
+    expect(await countRows()).toBe(2);
+  });
+
+  it("continues past an object whose read fails and retries it on the next run", async () => {
+    const files = {
+      "20261102/a.log.gz": await gzip(ndjson([record("r1")])),
+      "20261102/b.log.gz": await gzip(ndjson([record("r2")])),
+    };
+    const bucket = fakeBucket(files);
+    const realGet = bucket.get;
+    let broken = true;
+    bucket.get = async (key) => {
+      if (key === "20261102/a.log.gz" && broken) {
+        return { body: new ReadableStream({ start: (c) => c.error(new Error("network")) }) };
+      }
+      return realGet(key);
+    };
+    const first = await ingestNewObjects({ DB: env.DB, LOGS: bucket });
+    expect(first).toMatchObject({ objects: 1, rows: 1, failed: 1 });
+    broken = false;
+    const second = await ingestNewObjects({ DB: env.DB, LOGS: bucket });
+    expect(second).toMatchObject({ objects: 1, rows: 1, failed: 0 });
+    expect(await countRows()).toBe(2);
+  });
+
+  it("splits large objects into chunks and only marks the object after the last chunk", async () => {
+    const many = Array.from({ length: 450 }, (_, i) => record(`big${i}`));
+    const sizes = [];
+    let failSecond = true;
+    const db = {
+      prepare: (sql) => env.DB.prepare(sql),
+      batch: async (statements) => {
+        sizes.push(statements.length);
+        if (sizes.length === 2 && failSecond) throw new Error("d1 timeout");
+        return env.DB.batch(statements);
+      },
+    };
+    const e = { DB: db, LOGS: fakeBucket({ "20261102/a.log.gz": await gzip(ndjson(many)) }) };
+    const first = await ingestNewObjects(e);
+    expect(first.failed).toBe(1);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(201);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM ingested_objects").first()).n).toBe(0);
+    failSecond = false;
+    sizes.length = 0;
+    await ingestNewObjects(e);
+    expect(await countRows()).toBe(450);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM ingested_objects").first()).n).toBe(1);
+  });
+
+  it("still picks up an object that arrives two days behind the newest processed one", async () => {
+    const files = { "20261104/c.log.gz": await gzip(ndjson([record("r3")])) };
+    await ingestNewObjects(withBucket(files));
+    files["20261102/late.log.gz"] = await gzip(ndjson([record("r1")]));
+    const second = await ingestNewObjects(withBucket(files));
+    expect(second.objects).toBe(1);
+    expect(await countRows()).toBe(2);
+  });
+
+  it("marks an object with invalid gzip data as processed without retrying it", async () => {
+    const files = { "20261102/a.log.gz": new Uint8Array([1, 2, 3]) };
+    expect(await ingestNewObjects(withBucket(files))).toMatchObject({ objects: 1, skipped: 1, failed: 0 });
+    expect((await ingestNewObjects(withBucket(files))).objects).toBe(0);
   });
 });

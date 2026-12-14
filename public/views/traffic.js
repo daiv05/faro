@@ -3,7 +3,7 @@ import { PAPER, RULE, createChart, tooltipStyle } from "../lib/charts.js";
 import { formatNumber } from "../lib/format.js";
 import { renderBars } from "../lib/lists.js";
 import { setFilters, toApiParams } from "../lib/query.js";
-import { registerView } from "../lib/registry.js";
+import { beginRender, registerView } from "../lib/registry.js";
 
 const DEVICE_NAMES = { desktop: "Ordenador", mobile: "Móvil", tablet: "Tableta" };
 
@@ -67,7 +67,9 @@ function buildSkeleton(root) {
  * @returns {Promise<void>}
  */
 async function render(root, query) {
+  const stale = beginRender(root);
   const [data] = await Promise.all([getJson("/api/traffic", toApiParams(query)), loadMap()]);
+  if (stale()) return;
   if (!root.dataset.ready) buildSkeleton(root);
   root.__state ??= { chart: createChart(root, root.querySelector("#map")) };
 

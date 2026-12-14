@@ -1,7 +1,7 @@
 import { getJson } from "../lib/api.js";
 import { escapeHtml, formatMs, formatNumber, formatTime } from "../lib/format.js";
 import { setFilters, toApiParams } from "../lib/query.js";
-import { onDispose, registerView } from "../lib/registry.js";
+import { beginRender, onDispose, registerView } from "../lib/registry.js";
 
 const COLUMNS = [
   { key: "ts", label: "Hora", html: (r) => escapeHtml(formatTime(r.ts, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })) },
@@ -120,13 +120,16 @@ async function loadMore(root, query) {
  *
  * @param {HTMLElement} root View root.
  * @param {URLSearchParams} query Dashboard parameters.
+ * @param {() => boolean} stale Reports whether the render that started this refresh is obsolete.
  * @returns {Promise<void>}
  */
-async function refreshHead(root, query) {
+async function refreshHead(root, query, stale) {
   const state = root.__state;
+  const key = state.key;
   const params = toApiParams(query);
   params.set("limit", "100");
   const page = await getJson("/api/requests", params);
+  if (stale() || state.key !== key) return;
   let added = 0;
   for (const row of page.rows) {
     const id = `${row.ray_id}|${row.zone}`;
@@ -256,6 +259,7 @@ function bind(root) {
  * @returns {Promise<void>}
  */
 async function render(root, query) {
+  const stale = beginRender(root);
   if (!root.dataset.ready) buildSkeleton(root);
   const search = root.querySelector("#q");
   if (document.activeElement !== search) search.value = query.get("q") ?? "";
@@ -268,7 +272,7 @@ async function render(root, query) {
   const state = root.__state;
   state.query = query;
   if (state.key === key) {
-    await refreshHead(root, query);
+    await refreshHead(root, query, stale);
     return;
   }
   Object.assign(state, { key, rows: [], seen: new Set(), cursor: undefined, done: false, loading: false });
