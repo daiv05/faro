@@ -1,0 +1,15 @@
+{
+  "name": "cf-logs-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
+  }
+}

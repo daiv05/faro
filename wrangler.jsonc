@@ -1,0 +1,10 @@
+{
+  "name": "cf-logs-dashboard",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "public" },
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "cf-logs", "database_id": "local-placeholder", "migrations_dir": "migrations" }
+  ]
+}
