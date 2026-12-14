@@ -4,6 +4,7 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "public" },
   "triggers": { "crons": ["* * * * *"] },
+  "r2_buckets": [{ "binding": "LOGS", "bucket_name": "cloudflare-managed-8e2fa657" }],
   "d1_databases": [
     { "binding": "DB", "database_name": "cf-logs", "database_id": "local-placeholder", "migrations_dir": "migrations" }
   ]
