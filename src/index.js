@@ -1,5 +1,6 @@
 import { overview } from "./api/overview.js";
 import { performance } from "./api/performance.js";
+import { requestDetail, requests } from "./api/requests.js";
 import { security } from "./api/security.js";
 import { traffic } from "./api/traffic.js";
 import { ingestNewObjects } from "./ingest.js";
@@ -11,6 +12,7 @@ const ROUTES = {
   "/api/traffic": traffic,
   "/api/security": security,
   "/api/performance": performance,
+  "/api/requests": requests,
 };
 
 export default {
@@ -23,6 +25,11 @@ export default {
    */
   async fetch(request, env) {
     const url = new URL(request.url);
+    const detail = /^\/api\/requests\/([\w-]+)$/.exec(url.pathname);
+    if (detail) {
+      const record = await requestDetail(env, detail[1]);
+      return record ? Response.json(record) : new Response("Not found", { status: 404 });
+    }
     const handler = ROUTES[url.pathname];
     if (!handler) return new Response("Not found", { status: 404 });
     return Response.json(await handler(env, url.searchParams));
