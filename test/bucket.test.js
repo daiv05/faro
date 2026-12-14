@@ -1,30 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createBucketReader } from "../src/lib/bucket.js";
-
-/**
- * Builds an in-memory stand-in for an R2 bucket binding.
- *
- * @param {Record<string, string>} files Object keys mapped to their bodies.
- * @param {number} pageSize Objects returned per list call.
- * @returns {R2Bucket} Minimal bucket implementing list and get.
- */
-function fakeBucket(files, pageSize = 1000) {
-  const keys = Object.keys(files).sort();
-  return {
-    async list({ cursor, startAfter, limit } = {}) {
-      let start = cursor ? Number(cursor) : 0;
-      let pool = keys;
-      if (startAfter) pool = keys.filter((k) => k > startAfter);
-      const size = Math.min(limit ?? pageSize, pageSize);
-      const page = pool.slice(start, start + size);
-      const truncated = start + size < pool.length;
-      return { objects: page.map((key) => ({ key })), truncated, cursor: truncated ? String(start + size) : undefined };
-    },
-    async get(key) {
-      return key in files ? { body: new Response(files[key]).body } : null;
-    },
-  };
-}
+import { fakeBucket } from "./helpers.js";
 
 describe("createBucketReader", () => {
   it("lists keys sorted and excludes the probe prefix", async () => {
