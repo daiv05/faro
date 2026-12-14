@@ -5,6 +5,7 @@ const CACHEABLE = "('hit','miss','expired','revalidated','stale','updating')";
 /**
  * @typedef {Object} OverviewResponse
  * @property {{ requests: number, errors5xx: number, errors4xx: number, blocked: number, cacheHitRatio: number|null, uniqueIps: number }} totals
+ * @property {number} bucketMs Size of each timeline bucket in milliseconds.
  * @property {{ bucket: number, s2xx: number, s3xx: number, s4xx: number, s5xx: number }[]} timeline
  * @property {{ host: string, requests: number }[]} byHost
  */
@@ -54,6 +55,7 @@ export async function overview(env, params, now = Date.now()) {
       cacheHitRatio: t.cacheable > 0 ? t.hits / t.cacheable : null,
       uniqueIps: t.uniqueIps,
     },
+    bucketMs: size,
     timeline: timeline.results,
     byHost: hosts.results,
   };

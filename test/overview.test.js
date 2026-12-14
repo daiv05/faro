@@ -31,7 +31,8 @@ describe("overview", () => {
     const data = await overview(env, new URLSearchParams(), NOW);
     const sum = data.timeline.reduce((acc, p) => acc + p.s2xx + p.s3xx + p.s4xx + p.s5xx, 0);
     expect(sum).toBe(5);
-    expect(data.timeline.every((p) => p.bucket % 3600000 === 0)).toBe(true);
+    expect(data.bucketMs).toBe(3600000);
+    expect(data.timeline.every((p) => p.bucket % data.bucketMs === 0)).toBe(true);
   });
 
   it("returns a null cache ratio when nothing is cacheable", async () => {

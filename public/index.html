@@ -1,1 +1,45 @@
-<!doctype html><title>cf-logs</title>
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faro · Bitácora del tráfico</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 22 30%27%3E%3Cpath fill=%27%2315262b%27 d=%27M6.6 0h8.8l-1.4 7.8L19 30H3L8 7.8z%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <a class="brand" href="#/overview">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Faro</span>
+    </a>
+    <nav class="nav" aria-label="Vistas">
+      <a href="#/overview" data-view="overview">Resumen</a>
+      <a href="#/traffic" data-view="traffic">Tráfico</a>
+      <a href="#/security" data-view="security">Seguridad</a>
+      <a href="#/performance" data-view="performance">Rendimiento</a>
+      <a href="#/explorer" data-view="explorer">Explorador</a>
+    </nav>
+    <div class="pulse" role="status">
+      <span class="pulse-dot" aria-hidden="true"></span>
+      <span id="updated">Cargando</span>
+      <span class="pulse-zone">Hora de El Salvador</span>
+    </div>
+  </aside>
+  <div class="stage">
+    <header class="bar">
+      <h1 id="view-title">Resumen</h1>
+      <div class="filters" id="filters"></div>
+      <div class="chips" id="chips" aria-live="polite"></div>
+    </header>
+    <main id="view" class="view" tabindex="-1"></main>
+  </div>
+</div>
+<script src="/vendor/echarts.min.js"></script>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
