@@ -31,6 +31,7 @@ const updatedEl = document.getElementById("updated");
 const dotEl = document.querySelector(".pulse-dot");
 
 let activeView = null;
+let container = null;
 let lastOk = 0;
 let renderToken = 0;
 
@@ -168,23 +169,24 @@ async function renderCurrent() {
   syncFilters(query);
 
   if (activeView !== name) {
-    disposeView(root);
-    root.replaceChildren();
+    if (container) disposeView(container);
+    container = document.createElement("div");
+    root.replaceChildren(container);
     activeView = name;
     if (!getView(name)) await import(`./views/${name}.js`).catch(() => null);
   }
+  const target = container;
   const render = getView(name);
   if (!render) {
-    root.innerHTML = '<p class="empty">Esta vista aún no está disponible.</p>';
+    target.innerHTML = '<p class="empty">Esta vista aún no está disponible.</p>';
     return;
   }
   try {
-    await render(root, query);
+    await render(target, query);
     if (token === renderToken) lastOk = Date.now();
   } catch (error) {
-    if (token !== renderToken) return;
-    if (!root.querySelector("[data-ready]")) {
-      root.innerHTML = `<p class="failure">No se pudieron cargar los datos. ${error.message}. Se reintentará en un minuto.</p>`;
+    if (!target.dataset.ready) {
+      target.innerHTML = `<p class="failure">No se pudieron cargar los datos. ${error.message}. Se reintentará en un minuto.</p>`;
     }
   }
   loadHosts(query);

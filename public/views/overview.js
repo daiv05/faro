@@ -1,6 +1,7 @@
 import { getJson } from "../lib/api.js";
 import { INK, PAPER, axisStyle, createChart, tooltipStyle } from "../lib/charts.js";
 import { escapeHtml, formatBucket, formatNumber, formatPercent } from "../lib/format.js";
+import { renderBars } from "../lib/lists.js";
 import { setFilters, timeWindow, toApiParams, viewHref } from "../lib/query.js";
 import { registerView } from "../lib/registry.js";
 
@@ -155,17 +156,11 @@ function updateLegend(root, chart, points) {
  * @returns {void}
  */
 function updateHosts(root, hosts) {
-  const max = Math.max(1, ...hosts.map((h) => h.requests));
-  const list = root.querySelector("#hosts");
-  list.replaceChildren(
-    ...hosts.slice(0, 12).map((h) => {
-      const li = document.createElement("li");
-      li.innerHTML = `<button type="button"><span class="bar-name">${escapeHtml(h.host)}</span><span class="bar-value">${formatNumber(h.requests)}</span><span class="bar-track"><span class="bar-fill" style="width:${(h.requests / max) * 100}%"></span></span></button>`;
-      li.querySelector("button").addEventListener("click", () => setFilters({ host: h.host }));
-      return li;
-    }),
-  );
-  if (!hosts.length) list.innerHTML = '<li class="empty">Sin peticiones en este rango.</li>';
+  renderBars(root.querySelector("#hosts"), hosts, {
+    name: (h) => h.host,
+    value: (h) => h.requests,
+    onClick: (h) => setFilters({ host: h.host }),
+  });
 }
 
 /**
