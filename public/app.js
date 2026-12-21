@@ -1,5 +1,5 @@
 import { getJson } from "./lib/api.js";
-import { formatTime } from "./lib/format.js";
+import { escapeHtml, formatTime } from "./lib/format.js";
 import {
   DEFAULT_RANGE,
   FIELDS,
@@ -324,7 +324,7 @@ async function renderCurrent(withHosts = true) {
     if (token === renderToken) lastOk = Date.now();
   } catch (error) {
     if (!target.dataset.ready) {
-      target.innerHTML = `<p class="failure">No se pudieron cargar los datos. ${error.message}. Se reintentará en un minuto.</p>`;
+      target.innerHTML = `<p class="failure">No se pudieron cargar los datos. ${escapeHtml(error.message)}. Se reintentará en un minuto.</p>`;
     }
   }
   if (withHosts) loadHosts(query);

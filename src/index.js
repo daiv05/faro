@@ -7,6 +7,8 @@ import { ingestNewObjects } from "./ingest.js";
 
 const DEFAULT_MAX_OBJECTS = 20;
 
+const API_HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+
 const ROUTES = {
   "/api/overview": overview,
   "/api/traffic": traffic,
@@ -29,11 +31,11 @@ export default {
     const detail = /^\/api\/requests\/([\w-]+)$/.exec(url.pathname);
     if (detail) {
       const record = await requestDetail(env, detail[1], url.searchParams.get("zone") ?? undefined);
-      return record ? Response.json(record) : new Response("Not found", { status: 404 });
+      return record ? Response.json(record, { headers: API_HEADERS }) : new Response("Not found", { status: 404 });
     }
     const handler = ROUTES[url.pathname];
     if (!handler) return new Response("Not found", { status: 404 });
-    return Response.json(await handler(env, url.searchParams));
+    return Response.json(await handler(env, url.searchParams), { headers: API_HEADERS });
   },
 
   /**
